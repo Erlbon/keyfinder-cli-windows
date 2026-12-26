@@ -1,100 +1,89 @@
 # keyfinder-cli-windows
 
-Windows build + binary distribution of [keyfinder-cli](https://github.com/evanpurkhiser/keyfinder-cli),
-a small CLI wrapper around [libkeyfinder](https://github.com/mixxxdj/libkeyfinder)
-that estimates the musical key of an audio file.
+keyfinder-cli finds the musical key of an audio file.
+This repository builds [keyfinder-cli](https://github.com/evanpurkhiser/keyfinder-cli) for Windows and publishes the result.
 
-**Why this repo exists:** there is no prebuilt Windows binary upstream --
-[keyfinder-cli's own CI](https://github.com/evanpurkhiser/keyfinder-cli/blob/main/.github/workflows/main.yml)
-only builds Ubuntu and macOS. This repo has a `build.ps1` that compiles it
-on Windows end to end, and publishes the result as a
-[Release](../../releases) so other projects can just download it instead
-of repeating the build.
+The original project publishes no Windows program.
+Its [automatic builds](https://github.com/evanpurkhiser/keyfinder-cli/blob/main/.github/workflows/main.yml) are for Ubuntu and macOS only.
 
 ## Download
 
-Grab **`keyfinder-cli-<version>-windows.zip`** from the
-[latest release](../../releases/latest) and extract it -- it bundles
-`keyfinder-cli.exe` with the 4 `.dll` files it dynamically links against
-FFmpeg with, all in one download, so there's no way to end up with the
-exe but not its DLLs.
+1. Open the [latest release](../../releases/latest).
+2. Download `keyfinder-cli-<version>-windows.zip`.
+3. Extract all the files into one folder.
 
-(The 5 files are also uploaded individually on the same release page,
-for projects that fetch just one or two of them programmatically -- but
-grabbing those by hand one at a time is exactly how you can end up with
-`keyfinder-cli.exe` sitting alone, no DLLs, which fails at launch with
-a "The code execution cannot proceed because avformat-*.dll was not
-found" system error. Use the zip unless you have a specific reason not
-to.)
-
-Either way, all 5 files need to end up in the same folder:
+Keep these five files together:
 
 - `keyfinder-cli.exe`
-- `avformat-*.dll`, `avcodec-*.dll`, `avutil-*.dll`, `swresample-*.dll`
+- `avcodec-*.dll`
+- `avformat-*.dll`
+- `avutil-*.dll`
+- `swresample-*.dll`
 
-Usage: `keyfinder-cli.exe [-n key-notation] file.mp3` -- see upstream's
-[README](https://github.com/evanpurkhiser/keyfinder-cli#readme) for the
-`-n` notation options (standard/openkey/camelot).
+If a DLL is missing, Windows shows "The code execution cannot proceed because avformat-*.dll was not found".
 
-## Building it yourself
+The release page also has the five files one by one.
+They are for programs that download them automatically. Use the zip if you download by hand.
+
+## Use
 
 ```
-powershell -ExecutionPolicy Bypass -File build.ps1
+keyfinder-cli.exe [-n key-notation] file.mp3
 ```
 
-Requires (all one-time, already on a typical dev box): Visual Studio
-with the Desktop C++ workload, Git, and 7-Zip. First run takes a few
-minutes -- [vcpkg](https://github.com/microsoft/vcpkg) builds the small
-native deps (`libkeyfinder`, `getopt-win32`) from source, and a ~59MB
-prebuilt FFmpeg "shared" dev package is downloaded from
-[gyan.dev](https://www.gyan.dev/ffmpeg/builds/) rather than compiling
-FFmpeg itself (vcpkg's own `ffmpeg` port does that from source, 20-40+
-minutes for no benefit here). Re-runs are fast, everything's cached.
+The program prints the key, for example `A`. If the file is silent, it prints nothing.
 
-Must run from a path with **no spaces** -- vcpkg's `ffmpeg`-family
-tooling refuses to build otherwise.
+| Option | Notation | C major is |
+|---|---|---|
+| `-n standard` (the default) | Standard | `C` |
+| `-n openkey` | Open Key | `1d` |
+| `-n camelot` | Camelot | `8B` |
 
-Output: `dist\keyfinder-cli.exe` + `dist\av{format,codec,util}-*.dll` +
-`dist\swresample-*.dll`.
+## Build it yourself
 
-## What's patched vs. upstream
+You need these programs:
 
-`src/` is upstream's [1.2.0 release](https://github.com/evanpurkhiser/keyfinder-cli/releases/tag/1.2.0),
-with two small changes to `src/CMakeLists.txt` for the Windows/MSVC
-build (both guarded `if(WIN32)`, so this still builds unmodified on
-Linux/macOS the way upstream intends):
+- Visual Studio with the "Desktop development with C++" workload
+- Git
+- 7-Zip, in its usual folder in Program Files
 
-- Link [`getopt-win32`](https://github.com/ludvikjerabek/getopt-win) (via
-  vcpkg) -- MSVC's CRT has no `getopt_long()`, which `keyfinder_cli.cpp`
-  needs.
-- Link FFmpeg via an explicit `-DFFMPEG_ROOT=<path>` (headers + `.lib` +
-  DLLs from the prebuilt package above) instead of pkg-config -- there's
-  no FFmpeg pkg-config setup on Windows out of the box.
+1. Put this repository in a folder whose full path has **no spaces**. The build stops if the path has a space.
+2. Run this command in that folder:
 
-Also: `cmake_minimum_required` bumped from upstream's 3.10 to 3.15, plus
-an explicit `set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded...)` -- needed
-so this target's CRT matches libkeyfinder's (`/MT`, from vcpkg's
-`x64-windows-static` triplet); without it the linker fails with
-`LNK2038 RuntimeLibrary mismatch`.
+   ```
+   powershell -ExecutionPolicy Bypass -File build.ps1
+   ```
 
-## Licensing
+The five files are then in the `dist` folder.
 
-`keyfinder-cli` and `libkeyfinder` are GPL-3.0-or-later (see
-[`LICENSE`](LICENSE)); this repo, being a build wrapper around them, is
-released the same way. `getopt-win32` is LGPL-3.0. The FFmpeg build
-linked in the release binaries (gyan.dev's default "full" package) is
-GPL-licensed.
+The first build takes a few minutes.
+The script builds two small libraries with [vcpkg](https://github.com/microsoft/vcpkg).
+It downloads FFmpeg (about 59 MB) from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/).
+Later builds use the same files again and are faster.
 
-[`NOTICE.txt`](NOTICE.txt) breaks that down per binary (keyfinder-cli,
-libkeyfinder, FFmpeg) with source links for each -- the release zip
-bundles both `LICENSE` and `NOTICE.txt` alongside the exe/DLLs so
-anyone redistributing this build downstream (as e.g. mp3redactor does,
-bundling it as an external tool it shells out to -- see that project's
-own README) has everything GPLv3 requires them to carry along with it,
-without having to hunt it down separately.
+The script downloads the newest FFmpeg release.
+Thus the version numbers of your DLLs can be different from the numbers in the release here.
 
-All credit for the actual key-detection logic goes to
-[Ibrahim Sha'ath](http://www.ibrahimshaath.co.uk/) (original libKeyFinder
-author), the [Mixxx](https://github.com/mixxxdj) project (current
-libkeyfinder maintainers), and [Evan Purkhiser](https://github.com/evanpurkhiser)
-(keyfinder-cli). This repo only adds a Windows build.
+## What is different from the original
+
+`src/` is the original [1.2.0 release](https://github.com/evanpurkhiser/keyfinder-cli/releases/tag/1.2.0).
+Only `src/CMakeLists.txt` is changed:
+
+- **getopt:** on Windows, the program links [getopt-win32](https://github.com/ludvikjerabek/getopt-win). The Microsoft compiler has no `getopt_long()`.
+- **FFmpeg:** on Windows, the build finds FFmpeg through `-DFFMPEG_ROOT=<path>`, not through pkg-config.
+- **Runtime library:** `CMAKE_MSVC_RUNTIME_LIBRARY` is set to the static runtime (`/MT`), the same as in libkeyfinder. Without it, the linker stops with `LNK2038 RuntimeLibrary mismatch`.
+- **CMake:** the lowest permitted version is 3.15. It was 3.10.
+
+## Licence
+
+This repository and keyfinder-cli are under the [GNU General Public License, version 3](LICENSE).
+[`NOTICE.txt`](NOTICE.txt) lists each part of the release, its licence and where its source is.
+The release zip contains both files. If you give the program to other people, include both files.
+
+## Credits
+
+- [Ibrahim Sha'ath](http://www.ibrahimshaath.co.uk/) wrote the original libKeyFinder.
+- The [Mixxx](https://github.com/mixxxdj) project maintains [libkeyfinder](https://github.com/mixxxdj/libkeyfinder).
+- [Evan Purkhiser](https://github.com/evanpurkhiser) wrote keyfinder-cli.
+
+This repository only adds the Windows build.
