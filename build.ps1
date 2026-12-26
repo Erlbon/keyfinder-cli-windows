@@ -22,13 +22,11 @@ so it has to be compiled locally. This script automates that end-to-end:
   5. Copies the built exe + the FFmpeg DLLs it needs (avformat/avcodec/
      avutil/swresample) to .\dist\.
 
-Requires: Visual Studio (Desktop C++ workload), git, and 7-Zip, all already
-on this machine. First run needs a few minutes to build libkeyfinder
+Requires: Visual Studio (Desktop C++ workload), git, and 7-Zip. First run needs a few minutes to build libkeyfinder
 (small) and download FFmpeg (~59MB); re-runs are fast since both are cached.
 
 IMPORTANT: this whole build must run from a path with NO SPACES --
-vcpkg's toolchain (and some of its ports) refuse to build otherwise. That's
-why this lives under C:\Temp\kfcli-build rather than under "_AI Coding".
+vcpkg's toolchain (and some of its ports) refuse to build otherwise.
 
 Usage:  powershell -ExecutionPolicy Bypass -File build.ps1
 #>
@@ -45,7 +43,7 @@ $ffmpegUrl = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-full-shared.7z"
 $triplet = "x64-windows-static"
 
 if ($root -match '\s') {
-    throw "This script's own path ('$root') contains a space -- vcpkg will fail to build. Move this whole folder to a path with no spaces (e.g. C:\Temp\kfcli-build) and re-run from there."
+    throw "The path of this folder has a space: '$root'. vcpkg cannot build there. Move the whole folder to a path without spaces, for example C:\Temp\kfcli-build, and run build.ps1 again."
 }
 
 function Write-Step($msg) {
@@ -69,7 +67,7 @@ function Find-Cmake {
             if (Test-Path $candidate) { return $candidate }
         }
     }
-    throw "cmake.exe not found on PATH or via a Visual Studio install. Install CMake (or the VS 'C++ CMake tools' component) and re-run."
+    throw "cmake.exe was not found on PATH or in Visual Studio. Install CMake, or the 'C++ CMake tools for Windows' component of Visual Studio. Then run build.ps1 again."
 }
 
 $cmakeExe = Find-Cmake
@@ -80,50 +78,50 @@ $env:PATH = (Split-Path $cmakeExe) + ";" + $env:PATH
 
 if (-not (Test-Path (Join-Path $vcpkgDir "vcpkg.exe"))) {
     if (-not (Test-Path $vcpkgDir)) {
-        Write-Step "Cloning vcpkg"
+        Write-Step "Downloading vcpkg"
         git clone --depth 1 https://github.com/microsoft/vcpkg $vcpkgDir
-        if ($LASTEXITCODE -ne 0) { throw "git clone vcpkg failed" }
+        if ($LASTEXITCODE -ne 0) { throw "Could not download vcpkg with git. Read the git message above." }
     }
-    Write-Step "Bootstrapping vcpkg"
+    Write-Step "Setting up vcpkg"
     & (Join-Path $vcpkgDir "bootstrap-vcpkg.bat") -disableMetrics
-    if ($LASTEXITCODE -ne 0) { throw "vcpkg bootstrap failed" }
+    if ($LASTEXITCODE -ne 0) { throw "Could not set up vcpkg. Read the message above." }
 } else {
-    Write-Step "vcpkg already bootstrapped, skipping clone/bootstrap"
+    Write-Step "vcpkg is already here"
 }
 $vcpkgExe = Join-Path $vcpkgDir "vcpkg.exe"
 
 # -- 2. small native deps via vcpkg (libkeyfinder, getopt) ----------------
 
-Write-Step "vcpkg install libkeyfinder getopt-win32 (triplet $triplet)"
+Write-Step "Building libkeyfinder and getopt-win32 with vcpkg ($triplet)"
 & $vcpkgExe install "libkeyfinder:$triplet" "getopt-win32:$triplet"
-if ($LASTEXITCODE -ne 0) { throw "vcpkg install failed" }
+if ($LASTEXITCODE -ne 0) { throw "vcpkg could not build the libraries. Read the message above." }
 
 # -- 3. prebuilt FFmpeg dev package (skips compiling ffmpeg) --------------
 
 if (-not (Test-Path (Join-Path $ffmpegDir "lib\avformat.lib"))) {
     if (-not (Test-Path $ffmpegArchive)) {
-        Write-Step "Downloading FFmpeg shared dev package ($ffmpegUrl)"
+        Write-Step "Downloading FFmpeg ($ffmpegUrl)"
         curl.exe -L -C - -o $ffmpegArchive $ffmpegUrl
-        if ($LASTEXITCODE -ne 0) { throw "FFmpeg download failed" }
+        if ($LASTEXITCODE -ne 0) { throw "Could not download FFmpeg. Run build.ps1 again: the download continues where it stopped." }
     }
-    Write-Step "Extracting FFmpeg dev package"
+    Write-Step "Extracting FFmpeg"
     $sevenZip = "${env:ProgramFiles}\7-Zip\7z.exe"
-    if (-not (Test-Path $sevenZip)) { throw "7-Zip not found at $sevenZip" }
+    if (-not (Test-Path $sevenZip)) { throw "7-Zip was not found at $sevenZip. Install 7-Zip, then run build.ps1 again." }
     $extractTmp = Join-Path $root "ffmpeg-extract-tmp"
     Remove-Item -Recurse -Force $extractTmp -ErrorAction SilentlyContinue
     & $sevenZip x -y $ffmpegArchive "-o$extractTmp" | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "7z extract failed" }
+    if ($LASTEXITCODE -ne 0) { throw "Could not extract $ffmpegArchive. Delete that file, then run build.ps1 again." }
     $inner = Get-ChildItem $extractTmp -Directory | Select-Object -First 1
     Remove-Item -Recurse -Force $ffmpegDir -ErrorAction SilentlyContinue
     Move-Item $inner.FullName $ffmpegDir
     Remove-Item -Recurse -Force $extractTmp -ErrorAction SilentlyContinue
 } else {
-    Write-Step "FFmpeg dev package already extracted, skipping download"
+    Write-Step "FFmpeg is already here"
 }
 
 # -- 4. configure + build keyfinder-cli -----------------------------------
 
-Write-Step "CMake configure"
+Write-Step "Preparing the build"
 $toolchain = Join-Path $vcpkgDir "scripts\buildsystems\vcpkg.cmake"
 # -A x64 matters: the VS generator defaults to Win32 unless told otherwise,
 # which would silently look for packages under vcpkg's x86 triplet instead
@@ -134,17 +132,17 @@ Remove-Item -Recurse -Force $buildDir -ErrorAction SilentlyContinue
     "-DVCPKG_TARGET_TRIPLET=$triplet" `
     "-DFFMPEG_ROOT=$ffmpegDir" `
     "-DCMAKE_BUILD_TYPE=Release"
-if ($LASTEXITCODE -ne 0) { throw "cmake configure failed" }
+if ($LASTEXITCODE -ne 0) { throw "CMake could not prepare the build. Read the message above." }
 
-Write-Step "CMake build (Release)"
+Write-Step "Building keyfinder-cli"
 & $cmakeExe --build $buildDir --config Release
-if ($LASTEXITCODE -ne 0) { throw "cmake build failed" }
+if ($LASTEXITCODE -ne 0) { throw "The build failed. Read the message above." }
 
 # -- 5. collect output: exe + the FFmpeg DLLs it actually links against ---
 
 $exe = Get-ChildItem -Path $buildDir -Recurse -Filter "keyfinder-cli.exe" -ErrorAction SilentlyContinue |
     Select-Object -First 1 -ExpandProperty FullName
-if (-not $exe) { throw "keyfinder-cli.exe not found in build output" }
+if (-not $exe) { throw "The build made no keyfinder-cli.exe in $buildDir." }
 
 New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 Copy-Item $exe (Join-Path $distDir "keyfinder-cli.exe") -Force
@@ -153,10 +151,10 @@ Copy-Item $exe (Join-Path $distDir "keyfinder-cli.exe") -Force
 # avfilter/swscale) -- copy whichever versioned DLL of each is present.
 foreach ($lib in @("avformat", "avcodec", "avutil", "swresample")) {
     $dll = Get-ChildItem -Path (Join-Path $ffmpegDir "bin") -Filter "$lib-*.dll" | Select-Object -First 1
-    if (-not $dll) { throw "Could not find $lib-*.dll in $ffmpegDir\bin" }
+    if (-not $dll) { throw "$lib-*.dll is not in $ffmpegDir\bin." }
     Copy-Item $dll.FullName $distDir -Force
 }
 
-Write-Step "Done: $distDir"
+Write-Step "Done. The files are in $distDir"
 Get-ChildItem $distDir | Format-Table Name, Length
 & (Join-Path $distDir "keyfinder-cli.exe") --help

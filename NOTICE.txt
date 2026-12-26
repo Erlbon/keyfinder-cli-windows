@@ -9,17 +9,18 @@ built and distributed by:
 
 keyfinder-cli.exe is invoked as a separate, independent process (via
 command-line arguments and standard output) -- it is never linked into
-or compiled with any other program in this bundle. All three
-components below are licensed under the GNU General Public License,
-version 3 (see LICENSE.txt in this same folder for the full text).
+or compiled with any other program in this bundle. The bundle as
+a whole is under the GNU General Public License, version 3 (see
+LICENSE.txt in this same folder for the full text). The licence of
+each component is below.
 
 1. keyfinder-cli
    https://github.com/evanpurkhiser/keyfinder-cli
    License: GPLv3
-   This build is compiled from an unmodified checkout of upstream's
-   1.2.0 release, with two small CMakeLists.txt changes (Windows/MSVC
-   build support only -- see keyfinder-cli-windows's own README, "What's
-   patched vs. upstream"). Full source, patches, and the build script
+   This build is compiled from upstream's 1.2.0 release. Only its
+   CMakeLists.txt is changed, to build on Windows (see the README of
+   keyfinder-cli-windows, "What is different from the original").
+   Full source, patches, and the build script
    used to produce this exact binary:
    https://github.com/Erlbon/keyfinder-cli-windows
 
@@ -34,6 +35,17 @@ version 3 (see LICENSE.txt in this same folder for the full text).
    https://www.gyan.dev/ffmpeg/builds/ -- which includes GPL-only
    components; the DLLs shipped here are the unmodified upstream
    build, no changes were made to FFmpeg itself)
+
+4. FFTW
+   https://www.fftw.org
+   License: GNU General Public License, version 2 or later
+   Statically linked into keyfinder-cli.exe, via vcpkg (libkeyfinder
+   uses it).
+
+5. getopt-win32
+   https://github.com/ludvikjerabek/getopt-win
+   License: GNU Lesser General Public License, version 3
+   Statically linked into keyfinder-cli.exe, via vcpkg.
 
 Corresponding source for the exact binaries in this bundle is
 available, free of charge, from the URLs above for as long as they
