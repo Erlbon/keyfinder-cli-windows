@@ -13,6 +13,8 @@ Windows build + binary distribution of [keyfinder-cli](https://github.com/evanpu
 - All 5 output files must ship together (dynamically linked) — a bare `keyfinder-cli.exe` with no DLLs fails at launch with a "code execution cannot proceed" error. The release zip bundles all 5 plus `LICENSE`/`NOTICE.txt`; the individually-uploaded files on the same release are for projects that fetch just one or two programmatically.
 - Licensing: `keyfinder-cli`/`libkeyfinder` are GPL-3.0-or-later, `getopt-win32` is LGPL-3.0, the bundled FFmpeg build is GPL-licensed. FFTW (GPL-2.0-or-later) comes in through libkeyfinder. `NOTICE.txt` lists every part with source links — keep it in sync with `LICENSE` if the build's dependencies ever change.
 
+- `.github/workflows/release-notice.yml` puts a changed `LICENSE` or `NOTICE.txt` from `main` into the published 1.2.0 zip (`update_release_notice.py`). It checks that the program and the DLLs stay the same. For a new release, change `TAG` and `ZIP` in it.
+
 ## Known build gotchas (worth knowing before touching `build.ps1`)
 - `cmake.exe` isn't on PATH by default — located via `vswhere`, which needs `-requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64` (a bare `-products *` can match an unrelated VS-installer-registered product).
 - PowerShell silently does not expand an unquoted `-DFOO=$var` argument (a bareword starting with `-`) — quote the whole token, e.g. `"-DFOO=$var"`.
