@@ -5,3 +5,4 @@ dist/
 ffmpeg-shared/
 ffmpeg-full-shared.7z
 ffmpeg-extract-tmp/
+work/
