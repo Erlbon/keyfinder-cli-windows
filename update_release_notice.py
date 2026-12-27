@@ -5,6 +5,7 @@ Every other file is copied byte for byte.
 
 Usage: python update_release_notice.py <old zip> <new zip>
 """
+import copy
 import os
 import sys
 import zipfile
@@ -27,7 +28,8 @@ def main(old_path, new_path):
         if changed:
             with zipfile.ZipFile(new_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as new:
                 for info in old.infolist():
-                    new.writestr(info, texts.get(info.filename, old.read(info)), compresslevel=9)
+                    data = texts.get(info.filename, old.read(info))
+                    new.writestr(copy.copy(info), data, compresslevel=9)   # writestr changes the record it gets
             with zipfile.ZipFile(new_path) as new:
                 if new.namelist() != names:
                     raise SystemExit("The new zip does not have the same files. Do not use it.")
