@@ -6,9 +6,9 @@ name: Notice in the release zip
 on:
   push:
     branches: [main]
-    paths: [NOTICE.txt, LICENSE, .github/workflows/release-notice.yml]
+    paths: [NOTICE.txt, LICENSE, update_release_notice.py, .github/workflows/release-notice.yml]
   pull_request:
-    paths: [NOTICE.txt, LICENSE, .github/workflows/release-notice.yml]
+    paths: [NOTICE.txt, LICENSE, update_release_notice.py, .github/workflows/release-notice.yml]
   workflow_dispatch:
 
 permissions:
@@ -34,7 +34,10 @@ jobs:
           persist-credentials: false
       - name: Make the new zip and compare it with the published one
         id: make
-        run: bash update-release-notice.sh "$ZIP" "$TAG" "$GITHUB_REPOSITORY"
+        run: |
+          mkdir -p work/old work/new
+          gh release download "$TAG" --pattern "$ZIP" --dir work/old --repo "$GITHUB_REPOSITORY"
+          python3 update_release_notice.py "work/old/$ZIP" "work/new/$ZIP"
       - name: Replace the zip on the release page
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.make.outputs.changed == 'yes'
         run: |
